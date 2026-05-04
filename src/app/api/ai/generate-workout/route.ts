@@ -4,6 +4,7 @@ import { supabase, USER_ID } from "@/lib/supabase";
 import {
   FITNESS_SYSTEM_PROMPT,
   buildWorkoutPrompt,
+  buildActivityContext,
   ProfileSnapshot,
 } from "@/lib/prompts";
 
@@ -37,11 +38,15 @@ export async function POST(request: Request) {
     dayType
   );
 
+  const activityContext = await buildActivityContext();
+
   try {
     const message = await anthropic.messages.create({
       model: "claude-sonnet-4-6",
       max_tokens: 4000,
-      system: FITNESS_SYSTEM_PROMPT,
+      system: FITNESS_SYSTEM_PROMPT +
+        "\n\n--- RECENT ACTIVITY CONTEXT ---\n" + activityContext +
+        "\n\nUse this context to adjust the workout. If back pain is high (7+), reduce spinal loading and add extra mobility. If energy is low (3 or below), reduce volume by 20% and suggest lighter weights. If sleep is poor (3 or below), shorten the session. If the user skipped recent workouts, make this one engaging and achievable. Honor any user notes.",
       messages: [{ role: "user", content: userPrompt }],
     });
 

@@ -1,3 +1,5 @@
+import { supabase, USER_ID } from "@/lib/supabase";
+
 // ── Profile snapshot for AI context ────────────────────────────────
 
 export interface ProfileSnapshot {
@@ -29,6 +31,7 @@ export interface ProfileSnapshot {
   water_target_oz: number | null;
   current_phase: number | null;
   current_week: number | null;
+  ai_notes: string | null;
 }
 
 // ── Nutrition system prompt ────────────────────────────────────────
@@ -220,4 +223,129 @@ ${phase === 4 ? "- Phase 4: peak performance, maintain intensity, confidence-bui
 - Cool-down: 3 moves targeting lower back, hips, thoracic spine
 - Use only available equipment: ${(profile.equipment || []).join(", ")}
 - Unique exercise IDs (ex1, ex2, etc.)`;
+}
+
+// ── Activity context builder (shared across all AI endpoints) ──────
+
+export async function buildActivityContext(): Promise<string> {
+  const today = new Date().toISOString().slice(0, 10);
+  const sevenDaysAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+
+  const [
+    checkinsRes,
+    workoutsRes,
+    mealsRes,
+    hydrationRes,
+    coldRes,
+    meditationRes,
+    profileRes,
+  ] = await Promise.all([
+    supabase.from("weekly_checkins").select("*").eq("user_id", USER_ID)
+      .order("week_number", { ascending: false }).limit(2),
+    supabase.from("workout_logs").select("*").eq("user_id", USER_ID)
+      .gte("completed_at", sevenDaysAgo).order("completed_at", { ascending: false }),
+    supabase.from("meal_logs").select("*").eq("user_id", USER_ID)
+      .gte("log_date", sevenDaysAgo).order("log_date", { ascending: false }),
+    supabase.from("hydration_logs").select("*").eq("user_id", USER_ID)
+      .eq("log_date", today).maybeSingle(),
+    supabase.from("cold_shower_logs").select("*").eq("user_id", USER_ID)
+      .gte("completed_at", sevenDaysAgo),
+    supabase.from("meditation_logs").select("*").eq("user_id", USER_ID)
+      .gte("completed_at", sevenDaysAgo),
+    supabase.from("profiles").select("ai_notes, current_phase, current_week")
+      .eq("user_id", USER_ID).single(),
+  ]);
+
+  const lines: string[] = [];
+
+  // User's free-text notes (highest priority)
+  const aiNotes = profileRes.data?.ai_notes;
+  if (aiNotes?.trim()) {
+    lines.push(`USER NOTES: "${aiNotes.trim()}"`);
+  }
+
+  // Program position
+  lines.push(`PROGRAM: Phase ${profileRes.data?.current_phase ?? "?"}, Week ${profileRes.data?.current_week ?? "?"}`);
+
+  // Weekly check-ins
+  const checkins = checkinsRes.data ?? [];
+  if (checkins.length > 0) {
+    const c = checkins[0];
+    lines.push(
+      `LATEST CHECK-IN (Week ${c.week_number}): Energy ${c.energy_score}/10, Strength ${c.strength_score}/10, Back pain ${c.back_pain_score}/10, Brain fog ${c.brain_fog_score}/10, Mood ${c.mood_score}/10, Sleep ${c.sleep_score}/10, Stress ${c.stress_score}/10, Motivation ${c.motivation_score}/10${c.weight_kg ? `, Weight ${c.weight_kg}kg` : ""}${c.notes ? ` — "${c.notes}"` : ""}`
+    );
+    if (checkins.length > 1) {
+      const prev = checkins[1];
+      const trend = (label: string, curr: number | null, old: number | null) => {
+        if (curr == null || old == null) return "";
+        const diff = curr - old;
+        return diff !== 0 ? `${label} ${diff > 0 ? "+" : ""}${diff}` : "";
+      };
+      const trends = [
+        trend("energy", c.energy_score, prev.energy_score),
+        trend("strength", c.strength_score, prev.strength_score),
+        trend("back_pain", c.back_pain_score, prev.back_pain_score),
+        trend("mood", c.mood_score, prev.mood_score),
+        trend("sleep", c.sleep_score, prev.sleep_score),
+      ].filter(Boolean);
+      if (trends.length) lines.push(`TRENDS vs prev week: ${trends.join(", ")}`);
+    }
+  }
+
+  // Workout logs (7 days)
+  const workouts = workoutsRes.data ?? [];
+  if (workouts.length > 0) {
+    const completed = workouts.filter((w: { completed: boolean }) => w.completed).length;
+    const skipped = workouts.filter((w: { skipped: boolean }) => w.skipped).length;
+    const efforts = workouts.filter((w: { perceived_effort: number | null }) => w.perceived_effort != null);
+    const avgEffort = efforts.length
+      ? (efforts.reduce((s: number, w: { perceived_effort: number }) => s + w.perceived_effort, 0) / efforts.length).toFixed(1)
+      : null;
+    lines.push(`WORKOUTS (7d): ${completed} completed, ${skipped} skipped${avgEffort ? `, avg effort ${avgEffort}/10` : ""}`);
+    const skipReasons = workouts
+      .filter((w: { skip_reason: string | null }) => w.skip_reason)
+      .map((w: { skip_reason: string }) => w.skip_reason);
+    if (skipReasons.length) lines.push(`SKIP REASONS: ${skipReasons.join("; ")}`);
+  } else {
+    lines.push("WORKOUTS (7d): None logged");
+  }
+
+  // Meal logs (7 days)
+  const meals = mealsRes.data ?? [];
+  if (meals.length > 0) {
+    const followed = meals.filter((m: { followed_plan: boolean }) => m.followed_plan).length;
+    const withCal = meals.filter((m: { calories: number | null }) => m.calories != null);
+    const avgCal = withCal.length
+      ? Math.round(withCal.reduce((s: number, m: { calories: number }) => s + m.calories, 0) / withCal.length)
+      : null;
+    const withPro = meals.filter((m: { protein_g: number | null }) => m.protein_g != null);
+    const avgPro = withPro.length
+      ? Math.round(withPro.reduce((s: number, m: { protein_g: number }) => s + m.protein_g, 0) / withPro.length)
+      : null;
+    lines.push(`MEALS (7d): ${followed}/${meals.length} followed plan${avgCal ? `, avg ${avgCal} cal/meal` : ""}${avgPro ? `, avg ${avgPro}g protein/meal` : ""}`);
+  } else {
+    lines.push("MEALS (7d): None logged");
+  }
+
+  // Hydration today
+  const hydration = hydrationRes.data;
+  if (hydration) {
+    lines.push(`HYDRATION TODAY: ${hydration.oz_consumed}/${hydration.target_oz}oz${hydration.creatine_taken ? " (creatine taken)" : " (no creatine yet)"}${hydration.hit_target ? " — target hit!" : ""}`);
+  }
+
+  // Cold showers (7d)
+  const colds = coldRes.data ?? [];
+  if (colds.length > 0) {
+    const hitTarget = colds.filter((c: { completed_target: boolean }) => c.completed_target).length;
+    lines.push(`COLD SHOWERS (7d): ${colds.length} sessions, ${hitTarget} hit target`);
+  }
+
+  // Meditation (7d)
+  const meds = meditationRes.data ?? [];
+  if (meds.length > 0) {
+    const totalMin = meds.reduce((s: number, m: { duration_min: number }) => s + (m.duration_min || 0), 0);
+    lines.push(`MEDITATION (7d): ${meds.length} sessions, ${totalMin} min total`);
+  }
+
+  return lines.join("\n");
 }

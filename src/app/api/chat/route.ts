@@ -1,5 +1,5 @@
 import { supabase, USER_ID } from "@/lib/supabase";
-import { NUTRITION_SYSTEM_PROMPT, FITNESS_SYSTEM_PROMPT } from "@/lib/prompts";
+import { NUTRITION_SYSTEM_PROMPT, FITNESS_SYSTEM_PROMPT, buildActivityContext } from "@/lib/prompts";
 import Anthropic from "@anthropic-ai/sdk";
 
 export const dynamic = "force-dynamic";
@@ -30,9 +30,13 @@ export async function POST(request: Request) {
     ? `\n\nCurrent user profile:\n- Name: ${profile.first_name}\n- Age: ${profile.age}, Gender: ${profile.gender}\n- Height: ${profile.height_cm}cm, Weight: ${profile.weight_kg}kg\n- Primary goal: ${profile.primary_goal}\n- Event date: ${profile.event_date}\n- Diet: ${profile.diet_type}\n- Cooking style: ${profile.cooking_style}\n- Budget: ${profile.weekly_budget}\n- Fitness level: ${profile.fitness_level}\n- Equipment: ${(profile.equipment || []).join(", ")}\n- Workout days/week: ${profile.workout_days_per_week}\n- Session length: ${profile.session_length}\n- Injuries: ${(profile.injuries || []).join(", ") || "None"}\n- Supplements: ${profile.current_supplements || "None"}\n- Calorie target: ${profile.calorie_target} cal\n- Protein: ${profile.protein_target_g}g, Carbs: ${profile.carb_target_g}g, Fat: ${profile.fat_target_g}g\n- Water target: ${profile.water_target_oz}oz\n- Phase: ${profile.current_phase}, Week: ${profile.current_week}\n- Secondary goals: ${(profile.secondary_goals || []).join(", ")}`
     : "";
 
+  const activityContext = await buildActivityContext();
+
   const systemPrompt =
     (module === "nutrition" ? NUTRITION_SYSTEM_PROMPT : FITNESS_SYSTEM_PROMPT) +
     profileContext +
+    "\n\n--- RECENT ACTIVITY CONTEXT ---\n" + activityContext +
+    "\n\nUse activity context to give truly personalized advice. Reference specific data when relevant (e.g., 'I see your energy was 4/10 this week...'). Treat user notes as high-priority." +
     "\n\nRespond conversationally but concisely. Use markdown for formatting when helpful. Always explain the WHY behind recommendations.";
 
   const lastUserMsg = messages[messages.length - 1];

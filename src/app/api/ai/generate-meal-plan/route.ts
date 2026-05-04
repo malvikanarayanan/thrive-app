@@ -5,6 +5,7 @@ import {
   NUTRITION_SYSTEM_PROMPT,
   buildMealPlanPrompt,
   buildGroceryListPrompt,
+  buildActivityContext,
   ProfileSnapshot,
 } from "@/lib/prompts";
 
@@ -28,13 +29,16 @@ export async function POST() {
 
   const weekNumber = profile.current_week ?? 1;
   const userPrompt = buildMealPlanPrompt(profile as ProfileSnapshot, weekNumber);
+  const activityContext = await buildActivityContext();
 
   try {
     // ── Step 1: Generate meal plan ─────────────────────
     const message = await anthropic.messages.create({
       model: "claude-sonnet-4-6",
       max_tokens: 16000,
-      system: NUTRITION_SYSTEM_PROMPT,
+      system: NUTRITION_SYSTEM_PROMPT +
+        "\n\n--- RECENT ACTIVITY CONTEXT ---\n" + activityContext +
+        "\n\nUse this context to personalize the meal plan. If energy/mood is low, favor comfort foods and simpler prep. If the user didn't follow last week's plan, suggest simpler or more appealing meals. If hydration is low, include hydrating foods. Honor any user notes as high priority.",
       messages: [{ role: "user", content: userPrompt }],
     });
 

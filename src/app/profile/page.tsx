@@ -189,6 +189,7 @@ interface Profile {
   current_phase: number | null;
   current_week: number | null;
   onboarding_complete: boolean;
+  ai_notes: string | null;
 }
 
 // ── Reusable components ────────────────────────────────────────────
@@ -726,6 +727,18 @@ export default function ProfilePage() {
               selected={profile.wellness_practices ?? []}
               onChange={(v) => update({ wellness_practices: v })}
             />
+          </Field>
+          <Field label="Notes for AI" full>
+            <textarea
+              className={inputClass + " min-h-[80px] resize-y"}
+              placeholder="Tell the AI anything — e.g. 'I'm feeling exhausted this week', 'dinner party Saturday', 'want more Mediterranean food'"
+              value={profile.ai_notes ?? ""}
+              onChange={(e) => update({ ai_notes: e.target.value })}
+              maxLength={500}
+            />
+            <span className="mt-1 block text-xs text-muted">
+              {profile.ai_notes?.length ?? 0}/500 — Included in every AI-generated plan and chat
+            </span>
           </Field>
         </Section>
 
