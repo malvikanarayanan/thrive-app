@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import {
   ShoppingCart,
   Sparkles,
@@ -53,7 +53,6 @@ export default function GroceryPage() {
   const [list, setList] = useState<GroceryList | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fetchList = () => {
     setLoading(true);
@@ -97,22 +96,17 @@ export default function GroceryPage() {
   const toggleItem = (sectionIdx: number, itemIdx: number) => {
     if (!list) return;
 
-    const updated = { ...list };
-    const newListData = JSON.parse(JSON.stringify(updated.list_data)) as ListData;
+    const newListData = JSON.parse(JSON.stringify(list.list_data)) as ListData;
     newListData.sections[sectionIdx].items[itemIdx].checked =
       !newListData.sections[sectionIdx].items[itemIdx].checked;
-    updated.list_data = newListData;
-    setList(updated);
+    setList({ ...list, list_data: newListData });
 
-    // Debounced save
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      fetch("/api/nutrition/grocery-lists", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: list.id, list_data: newListData }),
-      });
-    }, 500);
+    // Save immediately
+    fetch("/api/nutrition/grocery-lists", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: list.id, list_data: newListData }),
+    }).catch(() => {/* best effort */});
   };
 
   if (loading) {
