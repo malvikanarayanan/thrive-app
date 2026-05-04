@@ -245,7 +245,18 @@ export default function MealPlanPage() {
       const res = await fetch("/api/ai/generate-meal-plan", {
         method: "POST",
       });
-      const data = await res.json();
+
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(
+          res.status === 504
+            ? "Request timed out — the AI generation takes ~2 minutes. Try again or use the chat to ask for a meal plan."
+            : `Server returned invalid response (${res.status})`
+        );
+      }
 
       if (!res.ok || data.error) {
         throw new Error(data.error || `Server error ${res.status}`);

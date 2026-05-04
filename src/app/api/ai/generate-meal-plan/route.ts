@@ -4,13 +4,12 @@ import { supabase, USER_ID } from "@/lib/supabase";
 import {
   NUTRITION_SYSTEM_PROMPT,
   buildMealPlanPrompt,
-  buildGroceryListPrompt,
   buildActivityContext,
   ProfileSnapshot,
 } from "@/lib/prompts";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+export const maxDuration = 60;
 
 export async function POST() {
   // Fetch profile
@@ -131,66 +130,8 @@ export async function POST() {
       return NextResponse.json({ error: saveErr.message }, { status: 500 });
     }
 
-    // ── Step 2: Auto-generate grocery list ─────────────
-    let groceryError: string | null = null;
-    try {
-      if (planData.days && planData.days.length > 0) {
-        const groceryPrompt = buildGroceryListPrompt(planData.days);
-        const groceryMsg = await anthropic.messages.create({
-          model: "claude-sonnet-4-6",
-          max_tokens: 8000,
-          system: NUTRITION_SYSTEM_PROMPT,
-          messages: [{ role: "user", content: groceryPrompt }],
-        });
-
-        const groceryText =
-          groceryMsg.content[0].type === "text" ? groceryMsg.content[0].text : "";
-        let groceryJson = groceryText
-          .replace(/```json?\n?/g, "")
-          .replace(/```\n?/g, "")
-          .trim();
-
-        // Repair truncated JSON if needed
-        if (groceryMsg.stop_reason === "max_tokens") {
-          let braces = 0, brackets = 0;
-          for (const ch of groceryJson) {
-            if (ch === "{") braces++;
-            if (ch === "}") braces--;
-            if (ch === "[") brackets++;
-            if (ch === "]") brackets--;
-          }
-          while (brackets > 0) { groceryJson += "]"; brackets--; }
-          while (braces > 0) { groceryJson += "}"; braces--; }
-        }
-
-        const listData = JSON.parse(groceryJson);
-
-        // Deactivate old lists
-        await supabase
-          .from("grocery_lists")
-          .update({ is_active: false })
-          .eq("user_id", USER_ID)
-          .eq("is_active", true);
-
-        await supabase.from("grocery_lists").insert({
-          user_id: USER_ID,
-          meal_plan_id: savedPlan.id,
-          week_start_date: weekStart,
-          is_active: true,
-          estimated_total: listData.estimated_total || 0,
-          list_data: listData,
-        });
-      }
-    } catch (e) {
-      groceryError =
-        e instanceof Error ? e.message : "Grocery list generation failed";
-    }
-
-    return NextResponse.json({
-      ...savedPlan,
-      grocery_generated: !groceryError,
-      grocery_error: groceryError,
-    });
+    // Grocery list generated separately via /api/ai/generate-grocery-list
+    return NextResponse.json(savedPlan);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "AI generation failed";
     return NextResponse.json({ error: msg }, { status: 500 });

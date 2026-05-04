@@ -74,7 +74,17 @@ export default function GroceryPage() {
     setGenerating(true);
     try {
       const res = await fetch("/api/ai/generate-grocery-list", { method: "POST" });
-      const data = await res.json();
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(
+          res.status === 504
+            ? "Request timed out. Try again in a moment."
+            : `Server returned invalid response (${res.status})`
+        );
+      }
       if (data.error) throw new Error(data.error);
       setList(data);
     } catch (e) {
