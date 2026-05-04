@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Sparkles,
   ArrowRightLeft,
+  CookingPot,
 } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────────
@@ -20,6 +21,12 @@ interface Macros {
   fat_g: number;
 }
 
+interface Recipe {
+  steps: string[];
+  cook_time_min: number;
+  tips: string;
+}
+
 interface Meal {
   name: string;
   ingredients: string[];
@@ -27,6 +34,7 @@ interface Meal {
   portions: string;
   swap: string;
   macros: Macros;
+  recipe?: Recipe;
 }
 
 interface DayPlan {
@@ -63,8 +71,41 @@ interface MealPlan {
 
 // ── Meal Card ──────────────────────────────────────────────────────
 
-function MealCard({ label, meal }: { label: string; meal: Meal }) {
+function MealCard({
+  label,
+  meal,
+  onRecipeLoaded,
+}: {
+  label: string;
+  meal: Meal;
+  onRecipeLoaded?: (recipe: Recipe) => void;
+}) {
   const [showSwap, setShowSwap] = useState(false);
+  const [loadingRecipe, setLoadingRecipe] = useState(false);
+  const [showRecipe, setShowRecipe] = useState(false);
+
+  const generateRecipe = async () => {
+    setLoadingRecipe(true);
+    try {
+      const res = await fetch("/api/ai/generate-recipe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          meal_name: meal.name,
+          ingredients: meal.ingredients,
+        }),
+      });
+      const text = await res.text();
+      const data = JSON.parse(text);
+      if (data.error) throw new Error(data.error);
+      onRecipeLoaded?.(data);
+      setShowRecipe(true);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Failed to generate recipe");
+    } finally {
+      setLoadingRecipe(false);
+    }
+  };
 
   return (
     <div className="rounded-lg border border-border bg-gray-50/50 p-3">
@@ -95,17 +136,73 @@ function MealCard({ label, meal }: { label: string; meal: Meal }) {
         {meal.ingredients.join(", ")}
       </p>
 
-      <button
-        onClick={() => setShowSwap(!showSwap)}
-        className="flex items-center gap-1 text-xs text-accent hover:underline"
-      >
-        <ArrowRightLeft className="h-3 w-3" />
-        Swap option
-      </button>
+      <div className="flex gap-3">
+        <button
+          onClick={() => setShowSwap(!showSwap)}
+          className="flex items-center gap-1 text-xs text-accent hover:underline"
+        >
+          <ArrowRightLeft className="h-3 w-3" />
+          Swap
+        </button>
+        {meal.recipe ? (
+          <button
+            onClick={() => setShowRecipe(!showRecipe)}
+            className="flex items-center gap-1 text-xs text-accent hover:underline"
+          >
+            <CookingPot className="h-3 w-3" />
+            {showRecipe ? "Hide recipe" : "View recipe"}
+          </button>
+        ) : (
+          <button
+            onClick={generateRecipe}
+            disabled={loadingRecipe}
+            className="flex items-center gap-1 text-xs text-accent hover:underline disabled:opacity-50"
+          >
+            {loadingRecipe ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <CookingPot className="h-3 w-3" />
+            )}
+            {loadingRecipe ? "Generating..." : "Get recipe"}
+          </button>
+        )}
+      </div>
+
       {showSwap && (
-        <p className="mt-1 rounded bg-accent-light/50 px-2 py-1 text-xs text-accent">
+        <p className="mt-2 rounded bg-accent-light/50 px-2 py-1 text-xs text-accent">
           {meal.swap}
         </p>
+      )}
+
+      {showRecipe && meal.recipe && (
+        <div className="mt-2 rounded-lg border border-accent/20 bg-white p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-xs font-semibold text-foreground">
+              Recipe (2-4 servings)
+            </p>
+            {meal.recipe.cook_time_min && (
+              <span className="flex items-center gap-1 text-[10px] text-muted">
+                <Clock className="h-2.5 w-2.5" />
+                {meal.recipe.cook_time_min} min
+              </span>
+            )}
+          </div>
+          <ol className="space-y-1.5">
+            {meal.recipe.steps.map((step, i) => (
+              <li key={i} className="flex gap-2 text-xs leading-relaxed text-muted">
+                <span className="shrink-0 font-semibold text-accent">
+                  {i + 1}.
+                </span>
+                {step}
+              </li>
+            ))}
+          </ol>
+          {meal.recipe.tips && (
+            <p className="mt-2 rounded bg-amber-50 px-2 py-1.5 text-[10px] text-amber-700">
+              {meal.recipe.tips}
+            </p>
+          )}
+        </div>
       )}
     </div>
   );
@@ -113,7 +210,15 @@ function MealCard({ label, meal }: { label: string; meal: Meal }) {
 
 // ── Day Card ───────────────────────────────────────────────────────
 
-function DayCard({ day, isToday }: { day: DayPlan; isToday: boolean }) {
+function DayCard({
+  day,
+  isToday,
+  onRecipeLoaded,
+}: {
+  day: DayPlan;
+  isToday: boolean;
+  onRecipeLoaded: (mealKey: string, snackIdx: number | null, recipe: Recipe) => void;
+}) {
   const [expanded, setExpanded] = useState(isToday);
 
   return (
@@ -158,14 +263,15 @@ function DayCard({ day, isToday }: { day: DayPlan; isToday: boolean }) {
 
       {expanded && (
         <div className="space-y-2 border-t border-border px-4 pb-4 pt-3">
-          <MealCard label="Breakfast" meal={day.meals.breakfast} />
-          <MealCard label="Lunch" meal={day.meals.lunch} />
-          <MealCard label="Dinner" meal={day.meals.dinner} />
+          <MealCard label="Breakfast" meal={day.meals.breakfast} onRecipeLoaded={(r) => onRecipeLoaded("breakfast", null, r)} />
+          <MealCard label="Lunch" meal={day.meals.lunch} onRecipeLoaded={(r) => onRecipeLoaded("lunch", null, r)} />
+          <MealCard label="Dinner" meal={day.meals.dinner} onRecipeLoaded={(r) => onRecipeLoaded("dinner", null, r)} />
           {day.meals.snacks.map((snack, i) => (
             <MealCard
               key={i}
               label={`Snack ${i + 1}`}
               meal={snack}
+              onRecipeLoaded={(r) => onRecipeLoaded("snacks", i, r)}
             />
           ))}
 
@@ -428,11 +534,32 @@ export default function MealPlanPage() {
       {planData.notes && <NotesAccordion notes={planData.notes} />}
 
       {/* Day cards */}
-      {planData.days.map((day) => (
+      {planData.days.map((day, dayIdx) => (
         <DayCard
           key={day.day}
           day={day}
           isToday={day.date === todayStr}
+          onRecipeLoaded={(mealKey, snackIdx, recipe) => {
+            // Cache recipe into plan_data and save to Supabase
+            if (!plan) return;
+            const updated = JSON.parse(JSON.stringify(plan)) as MealPlan;
+            const meals = updated.plan_data.days[dayIdx].meals;
+            if (mealKey === "snacks" && snackIdx !== null) {
+              meals.snacks[snackIdx].recipe = recipe;
+            } else {
+              (meals as unknown as Record<string, Meal>)[mealKey].recipe = recipe;
+            }
+            setPlan(updated);
+            // Save to Supabase in background
+            fetch("/api/nutrition/meal-plans", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                id: plan.id,
+                plan_data: updated.plan_data,
+              }),
+            }).catch(() => {/* best effort */});
+          }}
         />
       ))}
     </div>
