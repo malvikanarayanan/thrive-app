@@ -263,6 +263,12 @@ export default function MealPlanPage() {
       }
 
       setPlan(data);
+
+      // Auto-generate grocery list in the background
+      setGenStatus("Generating your grocery list...");
+      fetch("/api/ai/generate-grocery-list", { method: "POST" }).catch(() => {
+        // Grocery list generation is best-effort — don't block the meal plan
+      });
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Failed to generate plan";
       setGenError(msg);
