@@ -42,16 +42,16 @@ const METRICS = [
   { key: "motivation_score", label: "Motivation", color: "#4a7c59" },
 ] as const;
 
-// ── Slider component ───────────────────────────────────────────────
+// ── Score picker (button row, supports null/unselected) ────────────
 
-function Slider({
+function ScorePicker({
   label,
   value,
   onChange,
   hint,
 }: {
   label: string;
-  value: number;
+  value: number | null;
   onChange: (v: number) => void;
   hint?: string;
 }) {
@@ -59,21 +59,26 @@ function Slider({
     <div>
       <div className="mb-1 flex items-baseline justify-between">
         <label className="text-sm font-medium text-foreground">{label}</label>
-        <span className="text-sm font-semibold text-accent">{value}/10</span>
+        <span className={`text-sm font-semibold ${value !== null ? "text-accent" : "text-muted"}`}>
+          {value !== null ? `${value}/10` : "—"}
+        </span>
       </div>
       {hint && <p className="mb-1.5 text-xs text-muted">{hint}</p>}
-      <input
-        type="range"
-        min={1}
-        max={10}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full accent-accent"
-      />
-      <div className="flex justify-between text-[10px] text-muted">
-        <span>1</span>
-        <span>5</span>
-        <span>10</span>
+      <div className="flex gap-1">
+        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+          <button
+            key={n}
+            type="button"
+            onClick={() => onChange(n)}
+            className={`flex-1 rounded-md py-1.5 text-xs font-medium transition ${
+              value === n
+                ? "bg-accent text-white"
+                : "bg-gray-100 text-muted hover:bg-accent-light hover:text-accent"
+            }`}
+          >
+            {n}
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -151,16 +156,16 @@ export default function ProgressPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  // Form state
-  const [energy, setEnergy] = useState(5);
-  const [strength, setStrength] = useState(5);
-  const [backPain, setBackPain] = useState(3);
-  const [brainFog, setBrainFog] = useState(3);
-  const [coldSensitivity, setColdSensitivity] = useState(5);
-  const [mood, setMood] = useState(5);
-  const [sleep, setSleep] = useState(5);
-  const [stress, setStress] = useState(5);
-  const [motivation, setMotivation] = useState(5);
+  // Form state — all null by default (user must actively set each score)
+  const [energy, setEnergy] = useState<number | null>(null);
+  const [strength, setStrength] = useState<number | null>(null);
+  const [backPain, setBackPain] = useState<number | null>(null);
+  const [brainFog, setBrainFog] = useState<number | null>(null);
+  const [coldSensitivity, setColdSensitivity] = useState<number | null>(null);
+  const [mood, setMood] = useState<number | null>(null);
+  const [sleep, setSleep] = useState<number | null>(null);
+  const [stress, setStress] = useState<number | null>(null);
+  const [motivation, setMotivation] = useState<number | null>(null);
   const [weightLbs, setWeightLbs] = useState("");
   const [notes, setNotes] = useState("");
 
@@ -254,35 +259,35 @@ export default function ProgressPage() {
         {showForm && !saved && (
           <div className="border-t border-border px-4 pb-4 pt-3">
             <div className="space-y-5">
-              <Slider label="Energy" value={energy} onChange={setEnergy} />
-              <Slider label="Strength" value={strength} onChange={setStrength} />
-              <Slider
+              <ScorePicker label="Energy" value={energy} onChange={setEnergy} />
+              <ScorePicker label="Strength" value={strength} onChange={setStrength} />
+              <ScorePicker
                 label="Back Pain"
                 value={backPain}
                 onChange={setBackPain}
                 hint="1 = no pain, 10 = severe"
               />
-              <Slider
+              <ScorePicker
                 label="Brain Fog"
                 value={brainFog}
                 onChange={setBrainFog}
                 hint="1 = clear, 10 = heavy fog"
               />
-              <Slider
+              <ScorePicker
                 label="Cold Sensitivity"
                 value={coldSensitivity}
                 onChange={setColdSensitivity}
                 hint="1 = not cold, 10 = very cold"
               />
-              <Slider label="Mood" value={mood} onChange={setMood} />
-              <Slider label="Sleep Quality" value={sleep} onChange={setSleep} />
-              <Slider
+              <ScorePicker label="Mood" value={mood} onChange={setMood} />
+              <ScorePicker label="Sleep Quality" value={sleep} onChange={setSleep} />
+              <ScorePicker
                 label="Stress"
                 value={stress}
                 onChange={setStress}
                 hint="1 = calm, 10 = overwhelmed"
               />
-              <Slider
+              <ScorePicker
                 label="Motivation"
                 value={motivation}
                 onChange={setMotivation}
@@ -318,7 +323,7 @@ export default function ProgressPage() {
 
               <button
                 onClick={submit}
-                disabled={saving}
+                disabled={saving || ![energy, strength, backPain, brainFog, coldSensitivity, mood, sleep, stress, motivation].some(v => v !== null)}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-3 text-sm font-semibold text-white transition hover:bg-accent/90 disabled:opacity-50"
               >
                 {saving ? (

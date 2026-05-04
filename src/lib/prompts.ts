@@ -267,13 +267,26 @@ export async function buildActivityContext(): Promise<string> {
   // Program position
   lines.push(`PROGRAM: Phase ${profileRes.data?.current_phase ?? "?"}, Week ${profileRes.data?.current_week ?? "?"}`);
 
-  // Weekly check-ins
+  // Weekly check-ins — only report scores the user actually set
   const checkins = checkinsRes.data ?? [];
   if (checkins.length > 0) {
     const c = checkins[0];
-    lines.push(
-      `LATEST CHECK-IN (Week ${c.week_number}): Energy ${c.energy_score}/10, Strength ${c.strength_score}/10, Back pain ${c.back_pain_score}/10, Brain fog ${c.brain_fog_score}/10, Mood ${c.mood_score}/10, Sleep ${c.sleep_score}/10, Stress ${c.stress_score}/10, Motivation ${c.motivation_score}/10${c.weight_kg ? `, Weight ${c.weight_kg}kg` : ""}${c.notes ? ` — "${c.notes}"` : ""}`
-    );
+    const scores: string[] = [];
+    if (c.energy_score != null) scores.push(`Energy ${c.energy_score}/10`);
+    if (c.strength_score != null) scores.push(`Strength ${c.strength_score}/10`);
+    if (c.back_pain_score != null) scores.push(`Back pain ${c.back_pain_score}/10`);
+    if (c.brain_fog_score != null) scores.push(`Brain fog ${c.brain_fog_score}/10`);
+    if (c.mood_score != null) scores.push(`Mood ${c.mood_score}/10`);
+    if (c.sleep_score != null) scores.push(`Sleep ${c.sleep_score}/10`);
+    if (c.stress_score != null) scores.push(`Stress ${c.stress_score}/10`);
+    if (c.motivation_score != null) scores.push(`Motivation ${c.motivation_score}/10`);
+
+    if (scores.length > 0) {
+      lines.push(`LATEST CHECK-IN (Week ${c.week_number}): ${scores.join(", ")}${c.weight_kg ? `, Weight ${c.weight_kg}kg` : ""}${c.notes ? ` — "${c.notes}"` : ""}`);
+    } else if (c.notes) {
+      lines.push(`LATEST CHECK-IN (Week ${c.week_number}): No scores set — "${c.notes}"`);
+    }
+
     if (checkins.length > 1) {
       const prev = checkins[1];
       const trend = (label: string, curr: number | null, old: number | null) => {
@@ -290,6 +303,8 @@ export async function buildActivityContext(): Promise<string> {
       ].filter(Boolean);
       if (trends.length) lines.push(`TRENDS vs prev week: ${trends.join(", ")}`);
     }
+  } else {
+    lines.push("CHECK-IN: No check-ins submitted yet");
   }
 
   // Workout logs (7 days)
