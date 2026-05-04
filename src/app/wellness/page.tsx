@@ -1,285 +1,95 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect } from "react";
 import {
-  Brain,
-  Heart,
-  Scan,
-  Play,
-  Square,
-  Check,
+  Droplets,
+  Plus,
+  Minus,
+  Pill,
   Loader2,
-  Trophy,
-  X,
+  AlertTriangle,
 } from "lucide-react";
 
-// ── Types ──────────────────────────────────────────────────────────
-
-interface MeditationLog {
+interface HydrationLog {
   id: string;
-  completed_at: string;
-  meditation_type: string;
-  duration_min: number;
+  log_date: string;
+  oz_consumed: number;
+  target_oz: number;
+  creatine_taken: boolean;
+  hit_target: boolean;
 }
 
-interface MeditationType {
-  key: string;
-  label: string;
-  icon: React.ElementType;
-  iconColor: string;
-  iconBg: string;
-  benefit: string;
+function getStatusColor(oz: number): { fill: string; text: string; bg: string; label: string } {
+  if (oz >= 60) return { fill: "#4a7c59", text: "text-green-700", bg: "bg-green-50", label: "On track!" };
+  if (oz >= 30) return { fill: "#eab308", text: "text-yellow-700", bg: "bg-yellow-50", label: "Keep going" };
+  return { fill: "#ef4444", text: "text-red-700", bg: "bg-red-50", label: "Drink up!" };
 }
 
-const TYPES: MeditationType[] = [
-  {
-    key: "mindfulness",
-    label: "Mindfulness",
-    icon: Brain,
-    iconColor: "#8b5cf6",
-    iconBg: "#f5f3ff",
-    benefit:
-      "Increases gray matter density in the prefrontal cortex, improving focus, decision-making, and reducing brain fog.",
-  },
-  {
-    key: "loving_kindness",
-    label: "Loving-Kindness",
-    icon: Heart,
-    iconColor: "#ec4899",
-    iconBg: "#fdf2f8",
-    benefit:
-      "Activates brain regions linked to empathy and emotional regulation, reducing stress hormones that damage neural pathways.",
-  },
-  {
-    key: "body_scan",
-    label: "Body Scan",
-    icon: Scan,
-    iconColor: "#06b6d4",
-    iconBg: "#ecfeff",
-    benefit:
-      "Strengthens the mind-body connection and reduces chronic pain perception — especially helpful for managing lower back awareness.",
-  },
-];
-
-// ── Helpers ────────────────────────────────────────────────────────
-
-function calculateStreak(logs: MeditationLog[]): number {
-  if (logs.length === 0) return 0;
-  const dates = new Set(
-    logs.map((l) => l.completed_at.slice(0, 10))
-  );
-  let streak = 0;
-  const today = new Date();
-  for (let i = 0; i < 60; i++) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    const str = d.toISOString().slice(0, 10);
-    if (dates.has(str)) {
-      streak++;
-    } else if (i === 0) {
-      continue;
-    } else {
-      break;
-    }
-  }
-  return streak;
-}
-
-function formatDuration(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}
-
-// ── Full-Screen Timer ──────────────────────────────────────────────
-
-function MeditationTimer({
-  type,
-  onComplete,
-  onCancel,
-}: {
-  type: MeditationType;
-  onComplete: (durationSec: number) => void;
-  onCancel: () => void;
-}) {
-  const [seconds, setSeconds] = useState(0);
-  const [running, setRunning] = useState(true);
-  const [finished, setFinished] = useState(false);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  useEffect(() => {
-    if (running) {
-      intervalRef.current = setInterval(() => {
-        setSeconds((s) => s + 1);
-      }, 1000);
-    }
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, [running]);
-
-  const stop = () => {
-    setRunning(false);
-    if (intervalRef.current) clearInterval(intervalRef.current);
-    setFinished(true);
-  };
-
-  // Breathing guide cycle: 4s in, 4s hold, 6s out = 14s cycle
-  const cycle = seconds % 14;
-  let breathPhase: string;
-  let breathProgress: number;
-  if (cycle < 4) {
-    breathPhase = "Breathe in";
-    breathProgress = cycle / 4;
-  } else if (cycle < 8) {
-    breathPhase = "Hold";
-    breathProgress = 1;
-  } else {
-    breathPhase = "Breathe out";
-    breathProgress = 1 - (cycle - 8) / 6;
-  }
-
-  // Pulse scale for the circle
-  const scale = 0.7 + breathProgress * 0.3;
-
-  return (
-    <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-gray-50">
-      {/* Close button */}
-      {!finished && (
-        <button
-          onClick={onCancel}
-          className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white text-muted shadow-sm"
-        >
-          <X className="h-5 w-5" />
-        </button>
-      )}
-
-      {!finished ? (
-        <>
-          {/* Breathing circle */}
-          <div
-            className="mb-8 flex h-48 w-48 items-center justify-center rounded-full transition-transform duration-1000 ease-in-out"
-            style={{
-              backgroundColor: type.iconBg,
-              transform: `scale(${scale})`,
-            }}
-          >
-            <div className="text-center">
-              <p className="text-4xl font-light text-foreground">
-                {formatDuration(seconds)}
-              </p>
-              <p className="mt-1 text-sm text-muted">{breathPhase}</p>
-            </div>
-          </div>
-
-          <p className="mb-2 text-lg font-medium text-foreground">
-            {type.label}
-          </p>
-          <p className="mb-8 text-sm text-muted">
-            Focus on your breath. Let thoughts pass.
-          </p>
-
-          <button
-            onClick={stop}
-            className="flex h-16 w-16 items-center justify-center rounded-full bg-foreground text-white shadow-lg transition hover:bg-foreground/80"
-          >
-            <Square className="h-6 w-6" fill="currentColor" />
-          </button>
-          <p className="mt-3 text-xs text-muted">Tap to finish</p>
-        </>
-      ) : (
-        /* Completion screen */
-        <div className="text-center px-8">
-          <div
-            className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full"
-            style={{ backgroundColor: type.iconBg }}
-          >
-            <Check className="h-10 w-10" style={{ color: type.iconColor }} />
-          </div>
-          <h2 className="mb-1 text-2xl font-bold text-foreground">
-            Well done
-          </h2>
-          <p className="mb-1 text-lg text-muted">
-            {formatDuration(seconds)} of {type.label.toLowerCase()}
-          </p>
-          <p className="mb-8 text-sm text-muted">
-            Every minute of stillness strengthens your brain.
-          </p>
-
-          <div className="flex gap-3 justify-center">
-            <button
-              onClick={onCancel}
-              className="rounded-xl border border-border px-5 py-3 text-sm font-medium text-muted"
-            >
-              Discard
-            </button>
-            <button
-              onClick={() => onComplete(seconds)}
-              className="rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-white shadow-sm"
-            >
-              Log Session
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ── Main Page ──────────────────────────────────────────────────────
-
-export default function MeditationPage() {
-  const [logs, setLogs] = useState<MeditationLog[]>([]);
+export default function HydrationPage() {
+  const [log, setLog] = useState<HydrationLog | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeType, setActiveType] = useState<MeditationType | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const target = 80;
+  const oz = log?.oz_consumed ?? 0;
+  const pct = Math.min((oz / target) * 100, 100);
+  const status = getStatusColor(oz);
+  const glasses = Math.floor(oz / 8);
+
   useEffect(() => {
-    fetch("/api/wellness/meditation-logs")
+    fetch("/api/wellness/hydration-logs")
       .then((r) => r.json())
       .then((data) => {
-        if (Array.isArray(data)) setLogs(data);
+        if (data && data.id) setLog(data);
       })
       .finally(() => setLoading(false));
   }, []);
 
-  const logSession = useCallback(
-    async (type: MeditationType, durationSec: number) => {
-      setSaving(true);
-      const durationMin = Math.max(1, Math.round(durationSec / 60));
+  const addWater = async (amount: number) => {
+    setSaving(true);
+    const newOz = Math.max(0, oz + amount);
 
-      try {
-        const res = await fetch("/api/wellness/meditation-logs", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            completed_at: new Date().toISOString(),
-            meditation_type: type.key,
-            duration_min: durationMin,
-          }),
-        });
-        const data = await res.json();
-        if (data.error) throw new Error(data.error);
-        setLogs((prev) => [data, ...prev]);
-      } catch (e) {
-        alert(e instanceof Error ? e.message : "Failed to save");
-      } finally {
-        setSaving(false);
-        setActiveType(null);
-      }
-    },
-    []
-  );
+    try {
+      const res = await fetch("/api/wellness/hydration-logs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          oz_consumed: newOz,
+          target_oz: target,
+          creatine_taken: log?.creatine_taken ?? false,
+        }),
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      setLog(data);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Failed to save");
+    } finally {
+      setSaving(false);
+    }
+  };
 
-  if (activeType) {
-    return (
-      <MeditationTimer
-        type={activeType}
-        onComplete={(sec) => logSession(activeType, sec)}
-        onCancel={() => setActiveType(null)}
-      />
-    );
-  }
+  const toggleCreatine = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/wellness/hydration-logs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          oz_consumed: oz,
+          target_oz: target,
+          creatine_taken: !(log?.creatine_taken ?? false),
+        }),
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      setLog(data);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Failed to save");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -289,123 +99,163 @@ export default function MeditationPage() {
     );
   }
 
-  const streak = calculateStreak(logs);
-  const totalMin = logs.reduce((s, l) => s + l.duration_min, 0);
-  const todayLogged = logs.some(
-    (l) =>
-      l.completed_at.slice(0, 10) === new Date().toISOString().slice(0, 10)
-  );
-
   return (
     <div className="space-y-5 pb-4">
-      {/* Stats row */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-xl border border-border bg-white p-3 text-center">
-          <Trophy className="mx-auto mb-1 h-4 w-4 text-amber-500" />
-          <p className="text-xl font-bold text-foreground">{streak}</p>
-          <p className="text-[10px] text-muted">day streak</p>
-        </div>
-        <div className="rounded-xl border border-border bg-white p-3 text-center">
-          <Brain className="mx-auto mb-1 h-4 w-4 text-violet-500" />
-          <p className="text-xl font-bold text-foreground">{logs.length}</p>
-          <p className="text-[10px] text-muted">sessions</p>
-        </div>
-        <div className="rounded-xl border border-border bg-white p-3 text-center">
-          <Play className="mx-auto mb-1 h-4 w-4 text-accent" />
-          <p className="text-xl font-bold text-foreground">{totalMin}</p>
-          <p className="text-[10px] text-muted">total min</p>
-        </div>
-      </div>
-
-      {todayLogged && (
-        <div className="rounded-lg bg-accent-light px-4 py-2.5 text-center text-sm text-accent">
-          You&rsquo;ve meditated today — great work!
-        </div>
-      )}
-
-      {/* Meditation type cards */}
-      <p className="text-xs font-medium uppercase tracking-wide text-muted">
-        Choose a Practice
-      </p>
-
-      {TYPES.map((type) => {
-        const Icon = type.icon;
-        return (
-          <button
-            key={type.key}
-            onClick={() => setActiveType(type)}
-            disabled={saving}
-            className="flex w-full items-start gap-4 rounded-xl border border-border bg-white p-4 text-left transition hover:border-accent hover:shadow-sm disabled:opacity-50"
-          >
-            <div
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"
-              style={{ backgroundColor: type.iconBg }}
-            >
-              <Icon className="h-6 w-6" style={{ color: type.iconColor }} />
-            </div>
-            <div className="flex-1">
-              <p className="mb-0.5 text-sm font-semibold text-foreground">
-                {type.label}
-              </p>
-              <p className="text-xs leading-relaxed text-muted">
-                {type.benefit}
-              </p>
-              <p className="mt-2 flex items-center gap-1 text-xs font-medium text-accent">
-                <Play className="h-3 w-3" />
-                Start session
-              </p>
-            </div>
-          </button>
-        );
-      })}
-
-      {/* Recent sessions */}
-      {logs.length > 0 && (
-        <div>
-          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
-            Recent Sessions
-          </p>
-          <div className="space-y-2">
-            {logs.slice(0, 5).map((log) => {
-              const type = TYPES.find((t) => t.key === log.meditation_type);
-              return (
+      {/* Water bottle visual */}
+      <div className="rounded-xl border border-border bg-white p-6">
+        <div className="mx-auto flex max-w-[200px] flex-col items-center">
+          {/* Bottle */}
+          <div className="relative mb-4 w-28">
+            {/* Bottle cap */}
+            <div className="mx-auto mb-0.5 h-3 w-12 rounded-t-lg bg-gray-200" />
+            <div className="mx-auto mb-0 h-2 w-16 rounded-t-sm bg-gray-200" />
+            {/* Bottle body */}
+            <div className="relative h-56 w-full overflow-hidden rounded-b-2xl rounded-t-sm border-2 border-gray-200 bg-gray-50">
+              {/* Water fill */}
+              <div
+                className="absolute inset-x-0 bottom-0 transition-all duration-700 ease-out rounded-b-xl"
+                style={{
+                  height: `${pct}%`,
+                  backgroundColor: status.fill,
+                  opacity: 0.25,
+                }}
+              />
+              <div
+                className="absolute inset-x-0 bottom-0 transition-all duration-700 ease-out rounded-b-xl"
+                style={{
+                  height: `${pct}%`,
+                  background: `linear-gradient(180deg, ${status.fill}40, ${status.fill}60)`,
+                }}
+              />
+              {/* Wave effect at top of water */}
+              {pct > 0 && pct < 100 && (
                 <div
-                  key={log.id}
-                  className="flex items-center justify-between rounded-xl border border-border bg-white px-4 py-2.5"
-                >
-                  <div className="flex items-center gap-2">
-                    <div
-                      className="flex h-7 w-7 items-center justify-center rounded-lg"
-                      style={{ backgroundColor: type?.iconBg ?? "#f3f4f6" }}
-                    >
-                      {type && (
-                        <type.icon
-                          className="h-3.5 w-3.5"
-                          style={{ color: type.iconColor }}
-                        />
-                      )}
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-foreground">
-                        {type?.label ?? log.meditation_type}
-                      </p>
-                      <p className="text-xs text-muted">
-                        {new Date(log.completed_at).toLocaleDateString(
-                          "en-US",
-                          { month: "short", day: "numeric" }
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-sm font-medium text-muted">
-                    {log.duration_min} min
-                  </span>
-                </div>
-              );
-            })}
+                  className="absolute inset-x-0 h-3 transition-all duration-700"
+                  style={{
+                    bottom: `${pct}%`,
+                    background: `radial-gradient(ellipse at 50% 100%, ${status.fill}30, transparent)`,
+                    transform: "translateY(50%)",
+                  }}
+                />
+              )}
+              {/* Target line */}
+              <div className="absolute inset-x-2 border-t-2 border-dashed border-gray-300" style={{ bottom: "100%" }}>
+              </div>
+              {/* Center text */}
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <Droplets className="mb-1 h-6 w-6" style={{ color: status.fill }} />
+                <p className="text-3xl font-bold text-foreground">{oz}</p>
+                <p className="text-xs text-muted">of {target} oz</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Status label */}
+          <div className={`rounded-full px-3 py-1 text-xs font-medium ${status.bg} ${status.text}`}>
+            {oz >= target ? "Target reached!" : status.label}
           </div>
         </div>
-      )}
+
+        {/* Glasses indicator */}
+        <div className="mt-4 flex justify-center gap-1">
+          {Array.from({ length: 10 }).map((_, i) => (
+            <div
+              key={i}
+              className={`h-2 w-2 rounded-full transition ${
+                i < glasses ? "bg-accent" : "bg-gray-200"
+              }`}
+              title={`Glass ${i + 1}`}
+            />
+          ))}
+        </div>
+        <p className="mt-1 text-center text-xs text-muted">
+          {glasses} of 10 glasses
+        </p>
+      </div>
+
+      {/* Add / Remove buttons */}
+      <div className="flex gap-3">
+        <button
+          onClick={() => addWater(-8)}
+          disabled={saving || oz <= 0}
+          className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-white py-3.5 text-sm font-medium text-muted transition hover:border-accent disabled:opacity-30"
+        >
+          <Minus className="h-4 w-4" />
+          -8 oz
+        </button>
+        <button
+          onClick={() => addWater(8)}
+          disabled={saving}
+          className="flex flex-[2] items-center justify-center gap-2 rounded-xl bg-accent py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-accent/90 disabled:opacity-50"
+        >
+          {saving ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Plus className="h-4 w-4" />
+          )}
+          +8 oz (1 glass)
+        </button>
+      </div>
+
+      {/* Quick add */}
+      <div className="flex gap-2">
+        {[4, 12, 16, 20].map((amount) => (
+          <button
+            key={amount}
+            onClick={() => addWater(amount)}
+            disabled={saving}
+            className="flex-1 rounded-lg border border-border bg-white py-2 text-center text-xs font-medium text-muted transition hover:border-accent hover:text-accent disabled:opacity-50"
+          >
+            +{amount} oz
+          </button>
+        ))}
+      </div>
+
+      {/* Creatine checkbox */}
+      <label className="flex cursor-pointer items-center justify-between rounded-xl border border-border bg-white px-4 py-3.5">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-50">
+            <Pill className="h-4 w-4 text-violet-500" />
+          </div>
+          <div>
+            <p className="text-sm font-medium text-foreground">
+              Took creatine today
+            </p>
+            <p className="text-xs text-muted">5g daily dose</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={log?.creatine_taken ?? false}
+          onClick={toggleCreatine}
+          disabled={saving}
+          className={`relative h-6 w-10 rounded-full transition ${
+            log?.creatine_taken ? "bg-accent" : "bg-gray-200"
+          }`}
+        >
+          <span
+            className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+              log?.creatine_taken ? "translate-x-4" : ""
+            }`}
+          />
+        </button>
+      </label>
+
+      {/* Creatine warning */}
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <div className="mb-1 flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4 text-amber-500" />
+          <p className="text-sm font-semibold text-amber-800">
+            Hydration Reminder
+          </p>
+        </div>
+        <p className="text-sm leading-relaxed text-amber-700">
+          You take creatine daily — your water target is 80oz minimum.
+          Headaches are a sign of underhydration. Creatine pulls water into
+          your muscles, so staying well-hydrated is essential.
+        </p>
+      </div>
     </div>
   );
 }

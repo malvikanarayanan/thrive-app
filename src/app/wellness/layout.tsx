@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const tabs = [
-  { href: "/wellness", label: "Meditation" },
-  { href: "/wellness/hydration", label: "Hydration" },
+  { href: "/wellness", label: "Hydration" },
+  { href: "/wellness/meditation", label: "Meditation" },
   { href: "/wellness/brain", label: "Brain Health" },
 ];
 
@@ -24,7 +24,7 @@ export default function WellnessLayout({
           const active =
             tab.href === "/wellness"
               ? pathname === "/wellness" ||
-                pathname === "/wellness/meditation"
+                pathname === "/wellness/hydration"
               : pathname.startsWith(tab.href);
           return (
             <Link
