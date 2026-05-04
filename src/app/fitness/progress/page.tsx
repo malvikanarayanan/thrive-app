@@ -32,14 +32,9 @@ interface Checkin {
 
 const METRICS = [
   { key: "energy_score", label: "Energy", color: "#f59e0b" },
-  { key: "strength_score", label: "Strength", color: "#ef4444" },
   { key: "back_pain_score", label: "Back Pain", color: "#8b5cf6", inverted: true },
   { key: "brain_fog_score", label: "Brain Fog", color: "#6366f1", inverted: true },
   { key: "cold_sensitivity_score", label: "Cold Sensitivity", color: "#06b6d4", inverted: true },
-  { key: "mood_score", label: "Mood", color: "#10b981" },
-  { key: "sleep_score", label: "Sleep", color: "#3b82f6" },
-  { key: "stress_score", label: "Stress", color: "#f97316", inverted: true },
-  { key: "motivation_score", label: "Motivation", color: "#4a7c59" },
 ] as const;
 
 // ── Score picker (button row, supports null/unselected) ────────────
@@ -158,16 +153,16 @@ export default function ProgressPage() {
 
   // Form state — all null by default (user must actively set each score)
   const [energy, setEnergy] = useState<number | null>(null);
-  const [strength, setStrength] = useState<number | null>(null);
+  const strength = null; // removed from UI, kept for DB compatibility
   const [backPain, setBackPain] = useState<number | null>(null);
   const [brainFog, setBrainFog] = useState<number | null>(null);
   const [coldSensitivity, setColdSensitivity] = useState<number | null>(null);
-  const [mood, setMood] = useState<number | null>(null);
-  const [sleep, setSleep] = useState<number | null>(null);
-  const [stress, setStress] = useState<number | null>(null);
-  const [motivation, setMotivation] = useState<number | null>(null);
-  const [weightLbs, setWeightLbs] = useState("");
-  const [notes, setNotes] = useState("");
+  const mood = null;
+  const sleep = null;
+  const stress = null;
+  const motivation = null;
+  const weightLbs = "";
+  const notes = "";
 
   useEffect(() => {
     fetch("/api/fitness/checkins")
@@ -260,7 +255,6 @@ export default function ProgressPage() {
           <div className="border-t border-border px-4 pb-4 pt-3">
             <div className="space-y-5">
               <ScorePicker label="Energy" value={energy} onChange={setEnergy} />
-              <ScorePicker label="Strength" value={strength} onChange={setStrength} />
               <ScorePicker
                 label="Back Pain"
                 value={backPain}
@@ -279,51 +273,10 @@ export default function ProgressPage() {
                 onChange={setColdSensitivity}
                 hint="1 = not cold, 10 = very cold"
               />
-              <ScorePicker label="Mood" value={mood} onChange={setMood} />
-              <ScorePicker label="Sleep Quality" value={sleep} onChange={setSleep} />
-              <ScorePicker
-                label="Stress"
-                value={stress}
-                onChange={setStress}
-                hint="1 = calm, 10 = overwhelmed"
-              />
-              <ScorePicker
-                label="Motivation"
-                value={motivation}
-                onChange={setMotivation}
-              />
-
-              {/* Weight */}
-              <div>
-                <label className="mb-1 block text-sm font-medium text-foreground">
-                  Weight (lbs) — optional
-                </label>
-                <input
-                  type="number"
-                  placeholder="e.g. 99"
-                  value={weightLbs}
-                  onChange={(e) => setWeightLbs(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
-                />
-              </div>
-
-              {/* Notes */}
-              <div>
-                <label className="mb-1 block text-sm font-medium text-foreground">
-                  Notes — optional
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="Anything to note this week?"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
-                />
-              </div>
 
               <button
                 onClick={submit}
-                disabled={saving || ![energy, strength, backPain, brainFog, coldSensitivity, mood, sleep, stress, motivation].some(v => v !== null)}
+                disabled={saving || ![energy, backPain, brainFog, coldSensitivity].some(v => v !== null)}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-3 text-sm font-semibold text-white transition hover:bg-accent/90 disabled:opacity-50"
               >
                 {saving ? (

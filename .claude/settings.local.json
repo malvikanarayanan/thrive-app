@@ -1,0 +1,43 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx create-next-app@14:*)",
+      "Bash(shopt -s dotglob)",
+      "Bash(mv /Users/malvikanarayanan/Documents/GitHub/Thrive/thrive-tmp/* /Users/malvikanarayanan/Documents/GitHub/Thrive/)",
+      "Bash(rmdir /Users/malvikanarayanan/Documents/GitHub/Thrive/thrive-tmp)",
+      "Bash(npx supabase:*)",
+      "Bash(curl -s http://localhost:3001/api/fitness/workout-logs)",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(f'{len\\(d\\)} logs'\\)\")",
+      "Bash(curl -s http://localhost:3001/api/fitness/checkins)",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(f'{len\\(d\\)} checkins'\\)\")",
+      "Bash(curl -s http://localhost:3001/api/fitness/cold-logs)",
+      "Bash(npx tsc:*)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code} /nutrition\\\\n\" http://localhost:3001/nutrition)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code} /nutrition/grocery\\\\n\" http://localhost:3001/nutrition/grocery)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code} /nutrition/targets\\\\n\" http://localhost:3001/nutrition/targets)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code} /nutrition/log\\\\n\" http://localhost:3001/nutrition/log)",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(f'ID: {d.get\\(\\\\\"id\\\\\",\\\\\"error\\\\\"\\)} — Saved: {\\\\\"list_data\\\\\" in d}'\\)\")",
+      "Bash(curl -s http://localhost:3001/api/nutrition/grocery-lists)",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(f'Updated — Checked: {d[\\\\\"list_data\\\\\"][\\\\\"sections\\\\\"][0][\\\\\"items\\\\\"][0][\\\\\"checked\\\\\"]}'\\)\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3001/)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3001/fitness)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3001/nutrition)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3001/nutrition/grocery)",
+      "Bash(curl -s http://localhost:3001/fitness)",
+      "Bash(lsof -ti:3001)",
+      "Bash(xargs kill:*)",
+      "Bash(PORT=3001 npm run dev)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3001/wellness)",
+      "Bash(curl -s -X PUT http://localhost:3001/api/profile -H 'Content-Type: application/json' -d '{\"first_name\":\"Malvika\",\"age\":35}')",
+      "Bash(python3 -m json.tool)",
+      "Bash(curl -s -X PUT http://localhost:3001/api/profile -H 'Content-Type: application/json' -d '{\"age\":34}')",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(f'Age: {d.get\\(\\\\\"age\\\\\"\\)} — updated_at: {d.get\\(\\\\\"updated_at\\\\\"\\)}'\\)\")",
+      "Bash(curl -s http://localhost:3001/api/profile)",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(f'event_date: {d.get\\(\\\\\"event_date\\\\\"\\)}'\\); print\\(f'cooking_style: {d.get\\(\\\\\"cooking_style\\\\\"\\)}'\\); print\\(f'updated_at: {d.get\\(\\\\\"updated_at\\\\\"\\)}'\\)\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3001/nutrition/pantry)",
+      "Bash(curl -s http://localhost:3001/api/nutrition/pantry)",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(f'Pantry: {len\\(d\\)} items'\\)\")",
+      "Bash(git add:*)"
+    ]
+  }
+}

@@ -202,6 +202,59 @@ function DayCard({ day, isToday }: { day: DayPlan; isToday: boolean }) {
   );
 }
 
+// ── Collapsible notes ──────────────────────────────────────────────
+
+function NotesAccordion({ notes }: { notes: string }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="rounded-xl border border-border bg-white overflow-hidden">
+      <button
+        onClick={() => setOpen(!open)}
+        className="flex w-full items-center justify-between px-4 py-3"
+      >
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-3.5 w-3.5 text-accent" />
+          <span className="text-sm font-medium text-foreground">
+            AI Insights
+          </span>
+        </div>
+        <ChevronDown
+          className={`h-4 w-4 text-muted transition ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+      {open && (
+        <div className="border-t border-border px-4 py-3 space-y-2.5">
+          {notes
+            .split(/(?=HYDRATION|KEY INGREDIENT|IRON|THYROID|BRAIN HEALTH|BUDGET|WEDDING|CALORIE|PROTEIN|IMPORTANT|NOTE|TIP)/)
+            .map((block, i) => {
+              const trimmed = block.trim();
+              if (!trimmed) return null;
+              const colonIdx = trimmed.indexOf(":");
+              if (colonIdx > 0 && colonIdx < 30) {
+                const label = trimmed.slice(0, colonIdx).trim();
+                const body = trimmed.slice(colonIdx + 1).trim();
+                return (
+                  <div key={i}>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-accent mb-0.5">
+                      {label}
+                    </p>
+                    <p className="text-xs leading-relaxed text-muted">{body}</p>
+                  </div>
+                );
+              }
+              return (
+                <p key={i} className="text-xs leading-relaxed text-muted">
+                  {trimmed}
+                </p>
+              );
+            })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Main Page ──────────────────────────────────────────────────────
 
 export default function MealPlanPage() {
@@ -372,11 +425,7 @@ export default function MealPlanPage() {
         </div>
       )}
 
-      {planData.notes && (
-        <p className="rounded-lg bg-accent-light/40 px-3 py-2 text-xs text-accent italic">
-          {planData.notes}
-        </p>
-      )}
+      {planData.notes && <NotesAccordion notes={planData.notes} />}
 
       {/* Day cards */}
       {planData.days.map((day) => (

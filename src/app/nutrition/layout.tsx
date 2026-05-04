@@ -7,6 +7,7 @@ import ChatPanel from "@/components/ChatPanel";
 const tabs = [
   { href: "/nutrition", label: "Meal Plan" },
   { href: "/nutrition/grocery", label: "Grocery" },
+  { href: "/nutrition/pantry", label: "Pantry" },
   { href: "/nutrition/targets", label: "Targets" },
 ];
 

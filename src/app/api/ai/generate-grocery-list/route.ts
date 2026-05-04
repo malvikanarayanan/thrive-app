@@ -24,7 +24,13 @@ export async function POST() {
     );
   }
 
-  const userPrompt = buildGroceryListPrompt(mealPlan.plan_data.days);
+  // Fetch pantry items to exclude from grocery list
+  const { data: pantryItems } = await supabase
+    .from("pantry_items")
+    .select("name, quantity, unit")
+    .eq("user_id", USER_ID);
+
+  const userPrompt = buildGroceryListPrompt(mealPlan.plan_data.days, pantryItems ?? []);
 
   try {
     const message = await anthropic.messages.create({

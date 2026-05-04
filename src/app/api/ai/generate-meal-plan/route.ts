@@ -27,7 +27,14 @@ export async function POST() {
   }
 
   const weekNumber = profile.current_week ?? 1;
-  const userPrompt = buildMealPlanPrompt(profile as ProfileSnapshot, weekNumber);
+
+  // Fetch pantry items to include in the prompt
+  const { data: pantryItems } = await supabase
+    .from("pantry_items")
+    .select("name, quantity, unit")
+    .eq("user_id", USER_ID);
+
+  const userPrompt = buildMealPlanPrompt(profile as ProfileSnapshot, weekNumber, pantryItems ?? []);
   const activityContext = await buildActivityContext();
 
   try {

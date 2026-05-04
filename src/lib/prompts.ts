@@ -82,7 +82,7 @@ Every workout must include:
 
 // ── Meal plan generation prompt ────────────────────────────────────
 
-export function buildMealPlanPrompt(profile: ProfileSnapshot, weekNumber: number): string {
+export function buildMealPlanPrompt(profile: ProfileSnapshot, weekNumber: number, pantryItems?: { name: string; quantity: string | null; unit: string | null }[]): string {
   const weekStart = new Date();
   const dayOfWeek = weekStart.getDay();
   weekStart.setDate(weekStart.getDate() - ((dayOfWeek + 6) % 7));
@@ -106,12 +106,16 @@ JSON structure:
 Dates for 7 days: ${dates.join(", ")}
 Days: Monday through Sunday.
 
-Rules: pescatarian only (fish, eggs, dairy, plants, NO meat). Iron-rich foods daily. Brain-health foods (salmon, walnuts, blueberries). Diverse cuisines — do NOT skew toward any single cuisine. Reuse ingredients to minimize waste.`;
+Rules: pescatarian only (fish, eggs, dairy, plants, NO meat). Iron-rich foods daily. Brain-health foods (salmon, walnuts, blueberries). Diverse cuisines — do NOT skew toward any single cuisine. Reuse ingredients to minimize waste.${
+    pantryItems && pantryItems.length > 0
+      ? `\n\nIMPORTANT — User already has these ingredients at home. PRIORITIZE using them in meals this week to reduce waste:\n${pantryItems.map((i) => `- ${i.name}${i.quantity ? ` (${i.quantity}${i.unit ? " " + i.unit : ""})` : ""}`).join("\n")}`
+      : ""
+  }`;
 }
 
 // ── Grocery list generation prompt ─────────────────────────────────
 
-export function buildGroceryListPrompt(planDays: { day: string; meals: Record<string, unknown> }[]): string {
+export function buildGroceryListPrompt(planDays: { day: string; meals: Record<string, unknown> }[], pantryItems?: { name: string; quantity: string | null; unit: string | null }[]): string {
   return `Based on this 7-day meal plan, generate a complete grocery list.
 
 Meal plan summary:
@@ -151,7 +155,11 @@ Requirements:
 - Flag items where frozen is equally nutritious and cheaper
 - Suggest store brand swaps where they save 30%+ with identical nutrition
 - List pantry staples the user should always have on hand
-- Keep estimated total within $125-200/week budget`;
+- Keep estimated total within $125-200/week budget${
+    pantryItems && pantryItems.length > 0
+      ? `\n\nIMPORTANT — User already has these ingredients at home. EXCLUDE them from the grocery list (or reduce quantities if they don't have enough):\n${pantryItems.map((i) => `- ${i.name}${i.quantity ? ` (${i.quantity}${i.unit ? " " + i.unit : ""})` : ""}`).join("\n")}`
+      : ""
+  }`;
 }
 
 // ── Workout generation prompt ──────────────────────────────────────
@@ -360,6 +368,21 @@ export async function buildActivityContext(): Promise<string> {
   if (meds.length > 0) {
     const totalMin = meds.reduce((s: number, m: { duration_min: number }) => s + (m.duration_min || 0), 0);
     lines.push(`MEDITATION (7d): ${meds.length} sessions, ${totalMin} min total`);
+  }
+
+  // Pantry items
+  const { data: pantryData } = await supabase
+    .from("pantry_items")
+    .select("name, quantity, unit")
+    .eq("user_id", USER_ID);
+
+  if (pantryData && pantryData.length > 0) {
+    const pantryList = pantryData
+      .map((i: { name: string; quantity: string | null; unit: string | null }) =>
+        `${i.name}${i.quantity ? ` (${i.quantity}${i.unit ? " " + i.unit : ""})` : ""}`
+      )
+      .join(", ");
+    lines.push(`PANTRY (ingredients at home): ${pantryList}`);
   }
 
   return lines.join("\n");
