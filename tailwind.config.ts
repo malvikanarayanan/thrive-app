@@ -11,6 +11,10 @@ const config: Config = {
       colors: {
         background: "var(--background)",
         foreground: "var(--foreground)",
+        accent: "var(--accent)",
+        "accent-light": "var(--accent-light)",
+        border: "var(--border)",
+        muted: "var(--muted)",
       },
     },
   },

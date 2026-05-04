@@ -1,0 +1,374 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import {
+  ChevronDown,
+  Clock,
+  Flame,
+  Loader2,
+  RefreshCw,
+  Sparkles,
+  ArrowRightLeft,
+} from "lucide-react";
+
+// ── Types ──────────────────────────────────────────────────────────
+
+interface Macros {
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+}
+
+interface Meal {
+  name: string;
+  ingredients: string[];
+  prep_time_min: number;
+  portions: string;
+  swap: string;
+  macros: Macros;
+}
+
+interface DayPlan {
+  day: string;
+  date: string;
+  meals: {
+    breakfast: Meal;
+    lunch: Meal;
+    dinner: Meal;
+    snacks: Meal[];
+  };
+  daily_totals: Macros;
+}
+
+interface PlanData {
+  days: DayPlan[];
+  weekly_totals: {
+    avg_calories: number;
+    avg_protein_g: number;
+    avg_carbs_g: number;
+    avg_fat_g: number;
+  };
+  notes: string;
+}
+
+interface MealPlan {
+  id: string;
+  week_start_date: string;
+  week_number: number;
+  plan_data: PlanData;
+}
+
+// (Placeholder generator removed — AI generation via /api/ai/generate-meal-plan)
+
+// ── Meal Card ──────────────────────────────────────────────────────
+
+function MealCard({ label, meal }: { label: string; meal: Meal }) {
+  const [showSwap, setShowSwap] = useState(false);
+
+  return (
+    <div className="rounded-lg border border-border bg-gray-50/50 p-3">
+      <div className="mb-1 flex items-start justify-between">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+            {label}
+          </p>
+          <p className="text-sm font-medium text-foreground">{meal.name}</p>
+        </div>
+        <div className="flex items-center gap-1 text-xs text-muted">
+          <Clock className="h-3 w-3" />
+          {meal.prep_time_min}m
+        </div>
+      </div>
+
+      <div className="mb-2 flex gap-3 text-xs text-muted">
+        <span className="flex items-center gap-0.5">
+          <Flame className="h-3 w-3 text-orange-400" />
+          {meal.macros.calories}
+        </span>
+        <span>{meal.macros.protein_g}g P</span>
+        <span>{meal.macros.carbs_g}g C</span>
+        <span>{meal.macros.fat_g}g F</span>
+      </div>
+
+      <p className="mb-2 text-xs text-muted leading-relaxed">
+        {meal.ingredients.join(", ")}
+      </p>
+
+      <button
+        onClick={() => setShowSwap(!showSwap)}
+        className="flex items-center gap-1 text-xs text-accent hover:underline"
+      >
+        <ArrowRightLeft className="h-3 w-3" />
+        Swap option
+      </button>
+      {showSwap && (
+        <p className="mt-1 rounded bg-accent-light/50 px-2 py-1 text-xs text-accent">
+          {meal.swap}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ── Day Card ───────────────────────────────────────────────────────
+
+function DayCard({ day, isToday }: { day: DayPlan; isToday: boolean }) {
+  const [expanded, setExpanded] = useState(isToday);
+
+  return (
+    <div
+      className={`rounded-xl border bg-white transition ${
+        isToday ? "border-accent" : "border-border"
+      }`}
+    >
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="flex w-full items-center justify-between p-4"
+      >
+        <div className="flex items-center gap-3">
+          <div
+            className={`flex h-9 w-9 items-center justify-center rounded-lg text-xs font-bold ${
+              isToday
+                ? "bg-accent text-white"
+                : "bg-gray-100 text-muted"
+            }`}
+          >
+            {day.day.slice(0, 3)}
+          </div>
+          <div className="text-left">
+            <p className="text-sm font-medium text-foreground">
+              {day.day}
+              {isToday && (
+                <span className="ml-1.5 text-xs text-accent">Today</span>
+              )}
+            </p>
+            <p className="text-xs text-muted">
+              {day.daily_totals.calories} cal · {day.daily_totals.protein_g}g
+              protein
+            </p>
+          </div>
+        </div>
+        <ChevronDown
+          className={`h-4 w-4 text-muted transition ${
+            expanded ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {expanded && (
+        <div className="space-y-2 border-t border-border px-4 pb-4 pt-3">
+          <MealCard label="Breakfast" meal={day.meals.breakfast} />
+          <MealCard label="Lunch" meal={day.meals.lunch} />
+          <MealCard label="Dinner" meal={day.meals.dinner} />
+          {day.meals.snacks.map((snack, i) => (
+            <MealCard
+              key={i}
+              label={`Snack ${i + 1}`}
+              meal={snack}
+            />
+          ))}
+
+          {/* Daily totals bar */}
+          <div className="mt-2 grid grid-cols-4 gap-2 rounded-lg bg-accent-light/40 p-2 text-center text-xs">
+            <div>
+              <p className="font-semibold text-foreground">
+                {day.daily_totals.calories}
+              </p>
+              <p className="text-muted">cal</p>
+            </div>
+            <div>
+              <p className="font-semibold text-foreground">
+                {day.daily_totals.protein_g}g
+              </p>
+              <p className="text-muted">protein</p>
+            </div>
+            <div>
+              <p className="font-semibold text-foreground">
+                {day.daily_totals.carbs_g}g
+              </p>
+              <p className="text-muted">carbs</p>
+            </div>
+            <div>
+              <p className="font-semibold text-foreground">
+                {day.daily_totals.fat_g}g
+              </p>
+              <p className="text-muted">fat</p>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Main Page ──────────────────────────────────────────────────────
+
+export default function MealPlanPage() {
+  const [plan, setPlan] = useState<MealPlan | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [generating, setGenerating] = useState(false);
+  const [genStatus, setGenStatus] = useState("");
+  const [genError, setGenError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/nutrition/meal-plans")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data && data.id) setPlan(data);
+        else setPlan(null);
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const generatePlan = async () => {
+    setGenerating(true);
+    setGenError(null);
+    setGenStatus("Analyzing your profile and goals...");
+
+    const statusMsgs = [
+      "Building your personalized meal plan with Claude AI...",
+      "Crafting 7 days of pescatarian meals...",
+      "Calculating macros and portions...",
+      "Generating your grocery list...",
+      "Almost done — finalizing everything...",
+    ];
+    let msgIndex = 0;
+    const statusInterval = setInterval(() => {
+      msgIndex++;
+      if (msgIndex < statusMsgs.length) {
+        setGenStatus(statusMsgs[msgIndex]);
+      }
+    }, 8000);
+
+    try {
+      const res = await fetch("/api/ai/generate-meal-plan", {
+        method: "POST",
+      });
+      const data = await res.json();
+
+      if (!res.ok || data.error) {
+        throw new Error(data.error || `Server error ${res.status}`);
+      }
+
+      setPlan(data);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Failed to generate plan";
+      setGenError(msg);
+    } finally {
+      clearInterval(statusInterval);
+      setGenerating(false);
+      setGenStatus("");
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <Loader2 className="h-6 w-6 animate-spin text-accent" />
+      </div>
+    );
+  }
+
+  // No plan exists — show generate button
+  if (!plan) {
+    return (
+      <div className="flex flex-col items-center justify-center py-16 text-center">
+        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-accent-light">
+          <Sparkles className="h-8 w-8 text-accent" />
+        </div>
+        <h2 className="mb-1 text-lg font-bold text-foreground">
+          No meal plan yet
+        </h2>
+        <p className="mb-6 text-sm text-muted">
+          Generate a personalized weekly meal plan based on your profile.
+        </p>
+        <button
+          onClick={generatePlan}
+          disabled={generating}
+          className="inline-flex items-center gap-2 rounded-xl bg-accent px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-accent/90 disabled:opacity-50"
+        >
+          {generating ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Sparkles className="h-4 w-4" />
+          )}
+          {generating ? "Generating…" : "Generate My Meal Plan"}
+        </button>
+        {generating && genStatus && (
+          <p className="mt-4 text-sm text-muted animate-pulse">{genStatus}</p>
+        )}
+        {genError && (
+          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-600">
+            {genError}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Plan exists — show it
+  const planData = plan.plan_data;
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  return (
+    <div className="space-y-4 pb-4">
+      {/* Header with regenerate */}
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-xs text-muted">
+            Week of{" "}
+            {new Date(plan.week_start_date + "T00:00:00").toLocaleDateString(
+              "en-US",
+              { month: "short", day: "numeric" }
+            )}
+          </p>
+          <div className="flex gap-3 text-xs text-muted mt-0.5">
+            <span>Avg {planData.weekly_totals.avg_calories} cal</span>
+            <span>{planData.weekly_totals.avg_protein_g}g protein</span>
+          </div>
+        </div>
+        <button
+          onClick={generatePlan}
+          disabled={generating}
+          className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted transition hover:border-accent hover:text-accent disabled:opacity-50"
+        >
+          {generating ? (
+            <Loader2 className="h-3 w-3 animate-spin" />
+          ) : (
+            <RefreshCw className="h-3 w-3" />
+          )}
+          {generating ? "Generating…" : "Regenerate"}
+        </button>
+      </div>
+
+      {generating && genStatus && (
+        <div className="rounded-lg bg-accent-light/40 px-4 py-3 text-center">
+          <Loader2 className="mx-auto mb-1 h-4 w-4 animate-spin text-accent" />
+          <p className="text-xs text-accent">{genStatus}</p>
+        </div>
+      )}
+
+      {genError && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-600">
+          {genError}
+        </div>
+      )}
+
+      {planData.notes && (
+        <p className="rounded-lg bg-accent-light/40 px-3 py-2 text-xs text-accent italic">
+          {planData.notes}
+        </p>
+      )}
+
+      {/* Day cards */}
+      {planData.days.map((day) => (
+        <DayCard
+          key={day.day}
+          day={day}
+          isToday={day.date === todayStr}
+        />
+      ))}
+    </div>
+  );
+}
